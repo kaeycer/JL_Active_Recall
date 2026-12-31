@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>JL Active Recall: offline flashcards with spaced repetition</title>
+  <meta name="description" content="Free offline flashcard app with spaced repetition. Make study cards with text or pictures and review them anywhere, built for South African students." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="JL Active Recall" />
+  <meta property="og:description" content="Free offline flashcard app with spaced repetition. Make study cards with text or pictures and review them anywhere, built for South African students." />
+  <meta property="og:locale" content="en_ZA" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "JL Active Recall", "description": "Free offline flashcard app with spaced repetition. Make study cards with text or pictures and review them anywhere, built for South African students.", "applicationCategory": "EducationalApplication", "operatingSystem": "Any", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "ZAR"}, "publisher": {"@type": "Organization", "name": "JoziLabs", "url": "https://jozilabs.tech"}}</script>
+  <meta name="theme-color" content="#1b2129" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <style>
+    /* Minimal custom CSS for offline-first crisp typography, 3D card flip feel, and dark/light theme tokens */
+    :root {
+      --bg-app: #1b2129; --bg-surface: #232b35; --bg-surface-hover: #2b3440;
+      --border-subtle: #394453; --text-primary: #eef1f4; --text-secondary: #a3aebc;
+      --accent: #2f5fa8; --accent-soft: rgba(110,160,230,0.13); --code-bg: #1b2129;
+      --math-color: #a9c8f5; --margin: #c8645f;
+    }
+    html.light {
+      --bg-app: #e9edf1; --bg-surface: #ffffff; --bg-surface-hover: #f3f6f9;
+      --border-subtle: #cdd5de; --text-primary: #172033; --text-secondary: #525e70;
+      --accent: #1f4e96; --accent-soft: rgba(31,78,150,0.08); --code-bg: #eef1f5;
+      --math-color: #1f4e96; --margin: #c2453f;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .surface {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .surface-hover:hover {
+      background-color: var(--bg-surface-hover);
+    }
+
+    .text-muted {
+      color: var(--text-secondary);
+    }
+
+    .border-theme {
+      border-color: var(--border-subtle);
+    }
+
+    /* Inline code and math styling — zero external CDN dependency */
+    .inline-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      background-color: var(--code-bg);
+      padding: 0.15em 0.4em;
+      border-radius: 0.375rem;
+      font-size: 0.9em;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .code-block {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      background-color: var(--code-bg);
+      padding: 0.75rem;
+      border-radius: 0.75rem;
+      font-size: 0.85em;
+      border: 1px solid var(--border-subtle);
+      overflow-x: auto;
+      text-align: left;
+      white-space: pre-wrap;
+      margin: 0.5rem 0;
+    }
+
+    .math-expr {
+      font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+      color: var(--math-color);
+      font-style: italic;
+      padding: 0 0.15em;
+    }
+
+    .binom { display: inline-flex; align-items: center; vertical-align: middle; gap: 0.1em; }
+    .binom > span { display: inline-flex; flex-direction: column; line-height: 1.1; font-size: 0.85em; }
+
+    /* Subtle card fade/scale animation */
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-card {
+      animation: cardIn 0.2s ease-out;
+    }
+
+    /* Custom scrollbar for clean desktop view */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 999px; }
+  </style>
+  <!-- Built-in utility CSS (compiled from Tailwind v3), so no network is needed -->
+  <style>*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.19 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:ui-sans-serif,system-ui,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol,Noto Color Emoji;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0}.bottom-16{bottom:4rem}.bottom-5{bottom:1.25rem}.left-1\/2{left:50%}.top-0{top:0}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.my-6{margin-top:1.5rem;margin-bottom:1.5rem}.mb-1{margin-bottom:.25rem}.mb-2{margin-bottom:.5rem}.mb-3{margin-bottom:.75rem}.mb-4{margin-bottom:1rem}.mb-6{margin-bottom:1.5rem}.mr-1{margin-right:.25rem}.mt-0\.5{margin-top:.125rem}.mt-2{margin-top:.5rem}.mt-3{margin-top:.75rem}.mt-6{margin-top:1.5rem}.block{display:block}.inline-block{display:inline-block}.flex{display:flex}.\!grid{display:grid!important}.grid{display:grid}.hidden{display:none}.h-1\.5{height:.375rem}.h-10{height:2.5rem}.h-9{height:2.25rem}.h-full{height:100%}.max-h-\[85vh\]{max-height:85vh}.max-h-full{max-height:100%}.min-h-0{min-height:0}.min-h-\[160px\]{min-height:160px}.min-h-\[300px\]{min-height:300px}.min-h-screen{min-height:100vh}.w-16{width:4rem}.w-9{width:2.25rem}.w-full{width:100%}.min-w-0{min-width:0}.max-w-3xl{max-width:48rem}.max-w-full{max-width:100%}.max-w-md{max-width:28rem}.max-w-sm{max-width:24rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%}.-translate-x-1\/2,.transform{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.select-none{-webkit-user-select:none;-moz-user-select:none;user-select:none}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-4{gap:1rem}.space-y-2>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5rem*var(--tw-space-y-reverse))}.space-y-2\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.625rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.625rem*var(--tw-space-y-reverse))}.space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem*var(--tw-space-y-reverse))}.space-y-5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem*var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis}.truncate,.whitespace-nowrap{white-space:nowrap}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-xl{border-radius:.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-emerald-500\/30{border-color:rgba(16,185,129,.3)}.border-orange-500\/30{border-color:rgba(249,115,22,.3)}.border-red-500\/30{border-color:rgba(239,68,68,.3)}.border-sky-500\/30{border-color:rgba(14,165,233,.3)}.bg-emerald-500\/10{background-color:rgba(16,185,129,.1)}.bg-orange-500\/10{background-color:rgba(249,115,22,.1)}.bg-red-500\/10{background-color:rgba(239,68,68,.1)}.bg-sky-500\/10{background-color:rgba(14,165,233,.1)}.p-1{padding:.25rem}.p-3{padding:.75rem}.p-3\.5{padding:.875rem}.p-4{padding:1rem}.p-6{padding:1.5rem}.p-8{padding:2rem}.px-1{padding-left:.25rem;padding-right:.25rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-3\.5{padding-top:.875rem;padding-bottom:.875rem}.py-4{padding-top:1rem;padding-bottom:1rem}.pb-10{padding-bottom:2.5rem}.pr-1{padding-right:.25rem}.pr-2{padding-right:.5rem}.pt-2{padding-top:.5rem}.pt-3{padding-top:.75rem}.pt-6{padding-top:1.5rem}.text-left{text-align:left}.text-center{text-align:center}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.italic{font-style:italic}.leading-relaxed{line-height:1.625}.leading-tight{line-height:1.25}.tracking-tight{letter-spacing:-.025em}.text-emerald-400{--tw-text-opacity:1;color:rgb(52 211 153/var(--tw-text-opacity,1))}.text-orange-400{--tw-text-opacity:1;color:rgb(251 146 60/var(--tw-text-opacity,1))}.text-red-400{--tw-text-opacity:1;color:rgb(248 113 113/var(--tw-text-opacity,1))}.text-sky-400{--tw-text-opacity:1;color:rgb(56 189 248/var(--tw-text-opacity,1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.underline{text-decoration-line:underline}.opacity-0{opacity:0}.opacity-100{opacity:1}.opacity-80{opacity:.8}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgba(0,0,0,.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color)}.shadow-2xl,.shadow-lg{box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color),0 4px 6px -4px var(--tw-shadow-color)}.outline-none{outline:2px solid transparent;outline-offset:2px}.outline{outline-style:solid}.blur{--tw-blur:blur(8px)}.blur,.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-filter{-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,-webkit-backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.duration-200{transition-duration:.2s}.duration-300{transition-duration:.3s}.hover\:bg-emerald-500\/20:hover{background-color:rgba(16,185,129,.2)}.hover\:bg-orange-500\/20:hover{background-color:rgba(249,115,22,.2)}.hover\:bg-red-500\/10:hover{background-color:rgba(239,68,68,.1)}.hover\:bg-red-500\/20:hover{background-color:rgba(239,68,68,.2)}.hover\:bg-sky-500\/20:hover{background-color:rgba(14,165,233,.2)}.hover\:underline:hover{text-decoration-line:underline}.focus\:ring-2:focus{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.focus\:ring-indigo-500:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(99 102 241/var(--tw-ring-opacity,1))}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95}.active\:scale-95:active,.active\:scale-\[0\.98\]:active{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.active\:scale-\[0\.98\]:active{--tw-scale-x:0.98;--tw-scale-y:0.98}.active\:scale-\[0\.99\]:active{--tw-scale-x:0.99;--tw-scale-y:0.99;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.disabled\:opacity-40:disabled{opacity:.4}@media (min-width:640px){.sm\:flex{display:flex}.sm\:min-h-\[340px\]{min-height:340px}.sm\:w-56{width:14rem}.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.sm\:grid-cols-9{grid-template-columns:repeat(9,minmax(0,1fr))}.sm\:flex-row{flex-direction:row}.sm\:gap-3{gap:.75rem}.sm\:p-5{padding:1.25rem}.sm\:p-8{padding:2rem}.sm\:text-2xl{font-size:1.5rem;line-height:2rem}.sm\:text-base{font-size:1rem;line-height:1.5rem}}</style>
+  <style>
+    .rounded-3xl, .rounded-2xl { border-radius: 8px; }
+    .rounded-xl, .rounded-lg { border-radius: 6px; }
+    .shadow-2xl, .shadow-lg { box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+    .animate-card { animation: none; }
+    .i-moon, html.light .i-sun { display: none; }
+    html.light .i-moon { display: block; }
+    button:focus-visible, label:focus-within { outline: 2px solid var(--math-color); outline-offset: 2px; }
+    #welcomeOverlay, #modulesOverlay { background: var(--bg-app) !important; backdrop-filter: none !important; }
+    #welcomeOverlay > div, #modulesOverlay > div { box-shadow: none; background: transparent; border: 0; padding: 0.5rem; }
+    #welcomeOverlay { overflow-y: auto; align-items: flex-start; }
+    #welcomeOverlay > div { margin: auto; }
+    /* The study card is a ruled index card */
+    .backup-note { border-left: 4px solid var(--margin); background: var(--bg-surface-hover); padding: .65rem .75rem; margin: .5rem 0; font-size: .875rem; font-weight: 700; line-height: 1.4; }
+    .card-img { max-width: 100%; max-height: 45vh; margin-top: .75rem; border-radius: 4px; }
+    .card-img.thumb { display: block; max-height: 8rem; }
+    .card-img.hidden { display: none; }
+    #flashcard { border-radius: 4px; padding-left: 2.75rem; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    #flashcard::before { content: ""; position: absolute; top: 0; bottom: 0; left: 1.75rem; width: 1px; background: var(--margin); }
+    #flashcard > div:first-child { padding-bottom: .75rem; border-bottom: 1px solid var(--margin); }
+    #cardFrontText, #cardBackText, #libraryList .text-sm.font-medium { font-family: Charter, "Noto Serif", Georgia, serif; }
+    #cardModuleBadge, #cardTypeBadge { background: none !important; border: 0; padding: 0; color: var(--text-secondary) !important; }
+    #cardTypeBadge { padding-left: .5rem; border-left: 1px solid var(--border-subtle); border-radius: 0; }
+    .answer-label { color: var(--text-secondary); }
+    #ratingBar button { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-top: 3px solid var(--r); color: var(--text-primary); }
+    #ratingBar button:nth-child(1) { --r: #c8645f; } #ratingBar button:nth-child(2) { --r: #c99a3c; }
+    #ratingBar button:nth-child(3) { --r: #4f9a6e; } #ratingBar button:nth-child(4) { --r: #5b8fd0; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- App Header -->
+  <header class="sticky top-0 z-30 border-b border-theme px-4 py-3" style="background: var(--bg-app); backdrop-filter: blur(8px);">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img src="data:image/jpeg;base64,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" alt="" width="36" height="36" class="shrink-0 rounded-lg" />
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight leading-tight">JL Active Recall</h1>
+          
+        </div>
+      </div>
+
+      <!-- View Tabs & Quick Stats -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="hidden sm:flex items-center gap-2 text-[11px] text-muted mr-1">
+          <span><strong id="statDue" style="color: var(--text-primary);">0</strong> due</span>
+          <span aria-hidden="true">/</span>
+          <span><strong id="statTotal" style="color: var(--text-primary);">0</strong> total</span>
+          <span aria-hidden="true">/</span>
+          <span><strong id="statStreak" style="color: var(--text-primary);">0</strong> day streak</span>
+        </div>
+
+        <nav class="flex items-center p-1 rounded-xl surface border border-theme gap-1">
+          <button id="tabShallow" onclick="switchView('shallow')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white transition" style="background: var(--accent);">
+            Review
+          </button>
+          <button id="tabDeep" onclick="switchView('deep')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-muted surface-hover transition">
+            Decks
+          </button>
+        </nav>
+
+        <button onclick="toggleTheme()" title="Switch light or dark" aria-label="Switch light or dark" class="w-9 h-9 rounded-xl surface surface-hover flex items-center justify-center text-sm transition">
+          <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8.5 8.5 0 019.500 4a8.500 8.500 0 1010.500 10.500z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 px-4 pb-10 pt-2 max-w-3xl w-full mx-auto flex flex-col">
+
+    <!-- Welcome Screen Modal (South African-friendly quick-start) -->
+    <div id="welcomeOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(10, 10, 12, 0.82); backdrop-filter: blur(8px);">
+      <div class="surface rounded-3xl p-6 sm:p-8 max-w-md w-full space-y-5 animate-card shadow-2xl">
+        <div class="flex items-center gap-3">
+          <img src="data:image/jpeg;base64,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" alt="" width="36" height="36" class="shrink-0 rounded-lg" />
+          <div>
+            <h2 class="text-xl font-bold tracking-tight">Choose a deck</h2>
+            <p class="text-xs text-muted">JL Active Recall, works offline</p>
+          </div>
+        </div>
+
+        <p class="backup-note">Export your work before leaving, and save it locally, since the app is 100% offline.</p>
+
+        <div class="space-y-2">
+          <button onclick="openAddNewModule()" class="block w-full text-left p-4 rounded-2xl text-white" style="background: var(--accent);">
+            <span class="block text-sm font-semibold">Create a new deck</span>
+          </button>
+          <a href="https://drive.google.com/drive/folders/1t0Co9kwfyS-WogE9rYifnjPycEzMcNyH?usp=drive_link" target="_blank" rel="noopener" class="block w-full text-left p-4 rounded-2xl surface surface-hover">
+            <span class="block text-sm font-semibold">Browse shared decks</span>
+            <span class="block text-xs text-muted">Needs internet. Download a file, then import it here.</span>
+          </a>
+          <button onclick="closeWelcome(); switchView('deep'); document.getElementById('importInput').click()" class="block w-full text-left p-4 rounded-2xl surface surface-hover">
+            <span class="block text-sm font-semibold">Import a downloaded deck</span>
+          </button>
+          <button onclick="openOtherModules()" class="block w-full text-left p-4 rounded-2xl surface surface-hover">
+            <span class="block text-sm font-semibold">My decks</span>
+          </button>
+        </div>
+
+        <button onclick="closeWelcome()" class="w-full py-2.5 text-xs font-medium text-muted hover:underline">
+          Skip for now
+        </button>
+      </div>
+    </div>
+
+    <!-- Other Modules / Subjects Picker Screen -->
+    <div id="modulesOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(10, 10, 12, 0.82); backdrop-filter: blur(8px);">
+      <div class="surface rounded-3xl p-6 sm:p-8 max-w-md w-full space-y-4 animate-card shadow-2xl max-h-[85vh] flex flex-col">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold tracking-tight">Other Modules</h2>
+            <p class="text-xs text-muted">Choose a subject to study or add a new module.</p>
+          </div>
+          <button onclick="closeOtherModules(true)" class="text-xs font-medium text-muted hover:underline px-2 py-1">
+            Back
+          </button>
+        </div>
+
+        <!-- Scrollable List of Available Modules -->
+        <div id="otherModulesList" class="space-y-2 overflow-y-auto pr-1 flex-1 min-h-[160px]"></div>
+
+        <!-- Add New Module CTA -->
+        <div class="pt-3 border-t border-theme space-y-2">
+          <button onclick="openAddNewModule()" class="w-full py-3 rounded-2xl text-sm font-semibold text-white transition active:scale-[0.98]" style="background: var(--accent);">
+            + Add New Module
+          </button>
+          <button onclick="closeOtherModules(false)" class="w-full py-2 text-xs font-medium text-muted hover:underline">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="recoveryBanner" class="hidden surface rounded-2xl p-4 mb-3 space-y-2" role="alert">
+      <p class="text-sm font-semibold">Your saved cards could not be read.</p>
+      <p class="text-xs text-muted">Nothing has been overwritten. No cards are shown, and changes will not be saved until you start fresh. Download the damaged data first.</p>
+      <div class="flex gap-2">
+        <button onclick="downloadDamaged()" class="py-2 px-3 rounded-xl text-xs font-semibold text-white" style="background: var(--accent);">Download damaged data</button>
+        <button onclick="startFresh()" class="py-2 px-3 rounded-xl text-xs font-semibold surface surface-hover">Start fresh</button>
+      </div>
+    </div>
+
+    <div id="undoBar" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-40 surface rounded-2xl px-4 py-2.5 flex items-center gap-4 shadow-lg text-xs whitespace-nowrap">
+      <span>Card deleted</span>
+      <button onclick="undoDelete()" class="font-bold" style="color: var(--math-color);">Undo</button>
+    </div>
+
+    <div id="editor" class="hidden fixed inset-0 z-50 flex flex-col p-3 gap-3" style="background: var(--bg-app);" role="dialog" aria-label="Edit picture">
+      <div class="flex justify-between">
+        <button type="button" onclick="closeEditor()" class="py-2 px-4 rounded-xl text-sm surface">Cancel</button>
+        <button type="button" onclick="saveEdit()" class="py-2 px-4 rounded-xl text-sm font-semibold text-white" style="background: var(--accent);">Save picture</button>
+      </div>
+      <div class="flex-1 min-h-0 flex items-center justify-center">
+        <canvas id="editCanvas" class="max-w-full max-h-full" style="touch-action: none;"></canvas>
+      </div>
+      <p id="editHint" class="text-xs text-muted text-center"></p>
+      <label id="editColorRow" class="hidden flex items-center justify-center gap-3 text-sm">Colour
+        <input type="color" id="editColor" class="w-16 h-10 surface rounded-lg cursor-pointer" />
+      </label>
+      <div id="editTools" class="grid grid-cols-3 gap-2 text-sm">
+        <button type="button" data-tool="crop" class="tool py-2.5 rounded-xl surface">Crop</button>
+        <button type="button" data-tool="pen" class="tool py-2.5 rounded-xl surface">Pen</button>
+        <button type="button" data-tool="mark" class="tool py-2.5 rounded-xl surface">Highlight</button>
+        <button type="button" data-tool="cover" class="tool py-2.5 rounded-xl surface">Cover</button>
+        <button type="button" onclick="rotateEdit()" class="py-2.5 rounded-xl surface">Rotate</button>
+        <button type="button" id="editUndo" onclick="undoEdit()" class="py-2.5 rounded-xl surface disabled:opacity-40">Undo</button>
+      </div>
+    </div>
+
+    <!-- Toast Notification Banner (Non-blocking alternative to alert()) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl text-xs font-medium text-white shadow-lg transition-all duration-200 opacity-0 pointer-events-none" style="background: #1f2937;">
+      Message
+    </div>
+
+    <!-- ========================================== -->
+    <!-- VIEW 1: SHALLOW MODE (Queue / Commute)     -->
+    <!-- ========================================== -->
+    <section id="viewShallow" class="flex-1 flex flex-col">
+      <!-- Deck Filter & Progress Row -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <select id="studyDeckFilter" onchange="loadDueQueue()" class="surface rounded-xl px-3 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="ALL">All Modules (Mixed)</option>
+        </select>
+        <div class="flex items-center gap-2">
+          <div class="text-xs text-muted font-medium">
+            <span id="sessionReviewed" class="font-bold" style="color: var(--text-primary);">0</span> done,
+            <span id="sessionRemaining" class="font-bold" style="color: var(--text-primary);">0</span> left
+          </div>
+        </div>
+      </div>
+
+      <!-- Thin Progress Bar -->
+      <div class="w-full h-1.5 rounded-full overflow-hidden mb-4" style="background: var(--border-subtle);">
+        <div id="progressBar" class="h-full transition-all duration-300 rounded-full" style="width: 0%; background: var(--accent);"></div>
+      </div>
+
+      <!-- Flashcard Interactive Stage -->
+      <div id="cardStage" class="flex-1 flex flex-col justify-center">
+        <!-- Empty / Done State -->
+        <div id="allDoneState" class="hidden surface rounded-3xl p-8 text-center animate-card">
+          
+          <h2 id="doneTitle" class="text-xl font-bold mb-2">No cards due</h2>
+          <p id="doneText" class="text-sm text-muted max-w-sm mx-auto mb-6">
+            You finished every card due for review in this module. Come back later, or open Decks to add mistakes from your desk study.
+          </p>
+          <div class="flex flex-col sm:flex-row gap-3 justify-center">
+            <button id="practiceBtn" onclick="practiceAhead()" class="py-3 px-5 rounded-2xl text-sm font-semibold text-white transition active:scale-95" style="background: var(--accent);">
+              Practise all cards
+            </button>
+            <button onclick="switchView('deep')" class="py-3 px-5 rounded-2xl text-sm font-semibold surface surface-hover transition active:scale-95">
+              Add New Card
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Card Container -->
+        <div id="activeCardWrap" class="flex flex-col flex-1 justify-between gap-4">
+          <!-- Tap-to-Flip Card -->
+          <div id="flashcard" onclick="flipCard()" class="surface rounded-3xl p-6 sm:p-8 flex-1 min-h-[300px] sm:min-h-[340px] flex flex-col justify-between cursor-pointer select-none transition active:scale-[0.99] animate-card">
+            <!-- Card Metadata Badges -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="cardModuleBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold" style="background: var(--accent-soft); color: var(--math-color);">
+                  Calculus
+                </span>
+                <span id="cardTypeBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-theme text-muted">
+                  Trigger
+                </span>
+              </div>
+              <span id="cardSideLabel" class="text-[11px] font-bold text-muted">
+                Question
+              </span>
+            </div>
+
+            <!-- Card Body (Front / Back content) -->
+            <div class="my-6 flex-1 flex flex-col justify-center">
+              <div id="cardFrontText" class="text-xl sm:text-2xl leading-relaxed"></div>
+              <img id="cardFrontImg" alt="Question picture" class="hidden card-img" />
+
+              <!-- Divider & Answer (Hidden until flipped) -->
+              <div id="cardBackWrap" class="hidden mt-6 pt-6 border-t border-theme animate-card">
+                <div class="answer-label text-xs font-semibold mb-2">Answer</div>
+                <div id="cardBackText" class="text-lg leading-relaxed"></div>
+                <img id="cardBackImg" alt="Answer picture" class="hidden card-img" />
+              </div>
+            </div>
+
+            <!-- Footer Tap Hint -->
+            <div class="text-center text-xs text-muted">
+              <span id="tapHint">Tap anywhere on the card (or press Space) to reveal answer</span>
+            </div>
+          </div>
+
+          <!-- Big Thumb-Friendly SM-2 Rating Bar -->
+          <div id="ratingBar" class="hidden grid grid-cols-4 gap-2 sm:gap-3">
+            <button onclick="rateCard(1)" class="py-3.5 px-2 rounded-2xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-400 flex flex-col items-center justify-center transition active:scale-95">
+              <span class="text-sm font-bold">Again</span>
+              <span id="intervalAgain" class="text-[11px] opacity-80 mt-0.5">1m</span>
+            </button>
+            <button onclick="rateCard(2)" class="py-3.5 px-2 rounded-2xl border border-orange-500/30 bg-orange-500/10 hover:bg-orange-500/20 text-orange-400 flex flex-col items-center justify-center transition active:scale-95">
+              <span class="text-sm font-bold">Hard</span>
+              <span id="intervalHard" class="text-[11px] opacity-80 mt-0.5">12h</span>
+            </button>
+            <button onclick="rateCard(3)" class="py-3.5 px-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 flex flex-col items-center justify-center transition active:scale-95">
+              <span class="text-sm font-bold">Good</span>
+              <span id="intervalGood" class="text-[11px] opacity-80 mt-0.5">1d</span>
+            </button>
+            <button onclick="rateCard(4)" class="py-3.5 px-2 rounded-2xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 flex flex-col items-center justify-center transition active:scale-95">
+              <span class="text-sm font-bold">Easy</span>
+              <span id="intervalEasy" class="text-[11px] opacity-80 mt-0.5">4d</span>
+            </button>
+          </div>
+
+          <!-- Reveal Button (Shown before flip for comfortable 1-hand bottom tapping) -->
+          <button id="revealBtn" onclick="flipCard()" class="w-full py-4 rounded-2xl font-semibold text-white text-base transition active:scale-[0.98]" style="background: var(--accent);">
+            Show Answer
+          </button>
+        </div>
+      </div>
+
+      <!-- Keyboard / Gesture Hint -->
+      <p class="text-center text-[11px] text-muted mt-3">
+        Swipe left for Again, right for Good. Keyboard: <span class="inline-code">Space</span> flip, <span class="inline-code">1–4</span> rate
+      </p>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 2: DEEP WORK / DECK MANAGER           -->
+    <!-- ========================================== -->
+    <section id="viewDeep" class="hidden space-y-5">
+      <!-- Data Management Bar (Zero-cost JSON Backup / Share) -->
+      <div class="surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-semibold text-sm">Offline Data & Sharing</h2>
+          <p class="backup-note">Export your work before leaving, and save it locally, since the app is 100% offline.</p>
+          <p class="text-xs text-muted">Export JSON backs up everything. To share, pick one deck below.</p>
+          <a href="https://drive.google.com/drive/folders/1t0Co9kwfyS-WogE9rYifnjPycEzMcNyH?usp=drive_link" target="_blank" rel="noopener" class="inline-block text-xs underline mb-2">Browse shared decks</a>
+          <div class="flex gap-2 mb-2">
+            <select id="shareSelect" aria-label="Deck to share" class="flex-1 min-w-0 surface rounded-xl px-2 py-2 text-xs"></select>
+            <button type="button" onclick="shareDeck()" class="py-2 px-3 rounded-xl text-xs font-semibold surface surface-hover">Save deck file</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="exportDeck()" class="py-2 px-3 rounded-xl text-xs font-semibold surface surface-hover border border-theme transition">
+            Export JSON
+          </button>
+          <label class="py-2 px-3 rounded-xl text-xs font-semibold text-white cursor-pointer transition" style="background: var(--accent);">
+            Import JSON
+            <input type="file" id="importInput" accept=".json" onchange="importDeck(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Create / Edit Card Form -->
+      <form onsubmit="createModule(event)" class="surface rounded-2xl p-4 flex gap-2">
+        <input id="newModuleName" required maxlength="60" placeholder="New module name" aria-label="New module name" class="flex-1 min-w-0 surface rounded-xl px-3 py-2.5 text-sm outline-none" />
+        <button type="submit" class="py-2 px-3 rounded-xl text-xs font-semibold text-white" style="background: var(--accent);">Create module</button>
+      </form>
+
+      <form id="cardForm" onsubmit="saveCard(event)" class="surface rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 id="formTitle" class="font-bold text-base">Add New Card</h2>
+          <button type="button" id="cancelEditBtn" onclick="resetForm()" class="hidden text-xs text-muted hover:underline">
+            Cancel Edit
+          </button>
+        </div>
+
+        <input type="hidden" id="editCardId" value="" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Module / Deck</label>
+            <input id="inputModule" list="moduleSuggestions" required placeholder="e.g., Calculus, DSA" class="w-full surface rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            <datalist id="moduleSuggestions">
+              <option value="Primary Math"></option>
+              <option value="Primary Science"></option>
+              <option value="Ch 1: Numbers (Lang)"></option>
+              <option value="High School Physics"></option>
+              <option value="Biology"></option>
+              <option value="Chemistry"></option>
+              <option value="Calculus"></option>
+              <option value="Discrete Math"></option>
+              <option value="Data Structures & Algorithms"></option>
+              <option value="Linear Algebra"></option>
+              <option value="History / Languages"></option>
+            </datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Card Type</label>
+            <select id="inputType" class="w-full surface rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Trigger">Trigger (First step / Pattern)</option>
+              <option value="Error Log">Error Log (Mistake to avoid)</option>
+              <option value="Concept">Concept (Definition / Condition)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">
+            Front (Question / Prompt)
+          </label>
+          <textarea id="inputFront" rows="2" placeholder="e.g., You see $∫ x e^(x^2) dx$. What method should you trigger?" class="w-full surface rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          <div class="flex items-center gap-2 mt-2">
+            <label class="py-2 px-3 rounded-xl text-xs font-semibold surface surface-hover cursor-pointer">Add picture
+              <input type="file" accept="image/*" class="sr-only" aria-label="Add picture to front" onchange="pickImage(event, 'front')" />
+            </label>
+            <button type="button" id="frontImgEdit" onclick="openEditor('front')" class="hidden py-2 px-3 rounded-xl text-xs font-semibold surface surface-hover">Edit picture</button>
+            <button type="button" id="frontImgRemove" onclick="setFormImage('front', '')" class="hidden text-xs text-muted underline">Remove picture</button>
+          </div>
+          <img id="frontImgPreview" alt="Front picture" class="hidden card-img" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">
+            Back (Answer / Solution Hint)
+          </label>
+          <textarea id="inputBack" rows="3" placeholder="e.g., Use u-substitution with u = x², because the derivative of the inner function is outside." class="w-full surface rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          <div class="flex items-center gap-2 mt-2">
+            <label class="py-2 px-3 rounded-xl text-xs font-semibold surface surface-hover cursor-pointer">Add picture
+              <input type="file" accept="image/*" class="sr-only" aria-label="Add picture to back" onchange="pickImage(event, 'back')" />
+            </label>
+            <button type="button" id="backImgEdit" onclick="openEditor('back')" class="hidden py-2 px-3 rounded-xl text-xs font-semibold surface surface-hover">Edit picture</button>
+            <button type="button" id="backImgRemove" onclick="setFormImage('back', '')" class="hidden text-xs text-muted underline">Remove picture</button>
+          </div>
+          <img id="backImgPreview" alt="Back picture" class="hidden card-img" />
+        </div>
+
+        <!-- Custom Math Symbol Keyboard -->
+        <div class="rounded-2xl border border-theme p-3 space-y-2.5" style="background: var(--bg-app);">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold">Math Keyboard</span>
+              <span id="mathTargetBadge" class="text-[10px] px-2 py-0.5 rounded-lg font-medium" style="background: var(--accent-soft); color: var(--math-color);">Inserting into: Front</span>
+            </div>
+            <button type="button" id="mathKbToggleBtn" onclick="toggleMathKeyboard()" class="text-[11px] font-semibold text-muted hover:underline">Hide</button>
+          </div>
+          <div id="mathKbBody" class="space-y-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" data-cat="basic" onclick="renderMathKeys('basic')" class="math-cat-btn text-[11px] font-semibold px-2.5 py-1 rounded-lg transition text-white" style="background: var(--accent);">Basic</button>
+              <button type="button" data-cat="algebra" onclick="renderMathKeys('algebra')" class="math-cat-btn text-[11px] font-semibold px-2.5 py-1 rounded-lg transition text-muted surface surface-hover">Algebra</button>
+              <button type="button" data-cat="calculus" onclick="renderMathKeys('calculus')" class="math-cat-btn text-[11px] font-semibold px-2.5 py-1 rounded-lg transition text-muted surface surface-hover">Calculus</button>
+              <button type="button" data-cat="logic" onclick="renderMathKeys('logic')" class="math-cat-btn text-[11px] font-semibold px-2.5 py-1 rounded-lg transition text-muted surface surface-hover">Logic &amp; Sets</button>
+              <button type="button" data-cat="greek" onclick="renderMathKeys('greek')" class="math-cat-btn text-[11px] font-semibold px-2.5 py-1 rounded-lg transition text-muted surface surface-hover">Greek</button>
+            </div>
+            <div id="mathKbGrid" class="grid grid-cols-6 sm:grid-cols-9 gap-1.5"></div>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-2xl text-sm font-semibold text-white transition active:scale-[0.98]" style="background: var(--accent);">
+          Save Card
+        </button>
+      </form>
+
+      <!-- Card Library Search & List -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-bold text-base">Card Library (<span id="libraryCount">0</span>)</h2>
+          <input id="searchInput" type="search" oninput="renderLibrary()" placeholder="Search cards..." class="surface rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-56" />
+        </div>
+        <div id="libraryList" class="space-y-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'active_recall_cards_v1';
+    const META_KEY = 'active_recall_meta_v1';
+
+    // Default starter deck: Primary School through University STEM & CS
+    const STARTER_CARDS = [];
+
+    // App State
+    let cards = [];
+    let meta = { streak: 0, lastStudyDate: null, theme: 'dark' };
+    let dueQueue = [];
+    let currentCard = null;
+    let isFlipped = false;
+    let sessionReviewed = 0;
+    let practiceAheadMode = false;
+    let damagedData = null;
+    let lastDeleted = null;
+    let undoTimer;
+
+    // ---------------------------------------------------------
+    // 1. Initialization & Persistence (localStorage)
+    // ---------------------------------------------------------
+    function initApp() {
+      loadData();
+      cleanImages();
+      applyTheme();
+      populateDeckFilter();
+      loadDueQueue();
+      renderLibrary();
+      updateStats();
+      initMathKeyboard();
+      attachListActions();
+      attachEditor();
+      attachKeyboardShortcuts();
+      attachSwipeGestures();
+      showWelcome();
+    }
+
+    function showWelcome() {
+      const overlay = document.getElementById('welcomeOverlay');
+      if (overlay) overlay.classList.remove('hidden');
+    }
+
+    function closeWelcome() {
+      const overlay = document.getElementById('welcomeOverlay');
+      if (overlay) overlay.classList.add('hidden');
+    }
+
+    function startWithDeck(deckName) {
+      closeWelcome();
+      const modulesOverlay = document.getElementById('modulesOverlay');
+      if (modulesOverlay) modulesOverlay.classList.add('hidden');
+      switchView('shallow');
+      const select = document.getElementById('studyDeckFilter');
+      if (select) {
+        select.value = deckName;
+      }
+      loadDueQueue();
+      if (deckName === 'ALL') {
+        showToast('Starting review across all modules!');
+      } else {
+        showToast(`Loaded: ${deckName}`);
+      }
+    }
+
+    function openOtherModules() {
+      closeWelcome();
+      const list = document.getElementById('otherModulesList');
+      if (list) {
+        const modules = allModules();
+        const dueCounts = {};
+        const totalCounts = {};
+        const now = Date.now();
+        cards.forEach(c => {
+          totalCounts[c.module] = (totalCounts[c.module] || 0) + 1;
+          if ((c.nextReviewDate || 0) <= now) {
+            dueCounts[c.module] = (dueCounts[c.module] || 0) + 1;
+          }
+        });
+
+        list.innerHTML = `
+          <button onclick="startWithDeck('ALL')" class="w-full text-left p-3.5 rounded-2xl surface surface-hover flex items-center justify-between transition active:scale-[0.98]">
+            <div>
+              <div class="text-sm font-semibold">All Modules (Combined)</div>
+              <div class="text-[11px] text-muted">${cards.length} cards total</div>
+            </div>
+            <span class="text-xs font-medium" style="color: var(--math-color);">Study</span>
+          </button>
+        ` + modules.map(m => `
+          <button data-module="${escapeHtml(m)}" class="w-full text-left p-3.5 rounded-2xl surface surface-hover flex items-center justify-between transition active:scale-[0.98]">
+            <div class="min-w-0 pr-2">
+              <div class="text-sm font-semibold truncate">${escapeHtml(m)}</div>
+              <div class="text-[11px] text-muted">${totalCounts[m] || 0} cards • ${dueCounts[m] || 0} due</div>
+            </div>
+            <span class="text-xs font-medium shrink-0" style="color: var(--math-color);">Study</span>
+          </button>
+        `).join('');
+      }
+      const overlay = document.getElementById('modulesOverlay');
+      if (overlay) overlay.classList.remove('hidden');
+    }
+
+    function closeOtherModules(returnToWelcome) {
+      const overlay = document.getElementById('modulesOverlay');
+      if (overlay) overlay.classList.add('hidden');
+      if (returnToWelcome) showWelcome();
+    }
+
+    function openAddNewModule() {
+      closeWelcome();
+      document.getElementById('modulesOverlay').classList.add('hidden');
+      switchView('deep');
+      const input = document.getElementById('newModuleName');
+      input.scrollIntoView({ block: 'center' });
+      input.focus();
+    }
+
+    const freshStarters = () => STARTER_CARDS.map(c => ({ ...c }));
+
+    // Returns a clean card, or null if it has no usable question and answer
+    function cleanCard(c) {
+      if (!c || typeof c.front !== 'string' || typeof c.back !== 'string') return null;
+      if (!(c.front || c.frontImg) || !(c.back || c.backImg)) return null;
+      const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+      const out = {
+        id: String(c.id || ('imp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8))),
+        module: String(c.module || 'Imported'),
+        type: String(c.type || 'Concept'),
+        front: c.front,
+        back: c.back,
+        interval: num(c.interval, 0),
+        repetitions: num(c.repetitions, 0),
+        easeFactor: num(c.easeFactor, 2.5),
+        nextReviewDate: num(c.nextReviewDate, Date.now())
+      };
+      if (c.shared) out.shared = true;
+      if (c.edited) out.edited = true;
+      ['frontImg', 'backImg'].forEach(k => { if (typeof c[k] === 'string' && c[k]) out[k] = c[k]; });
+      return out;
+    }
+
+    function loadData() {
+      try {
+        const savedMeta = localStorage.getItem(META_KEY);
+        if (savedMeta) meta = { ...meta, ...JSON.parse(savedMeta) };
+      } catch (e) { /* keep default settings */ }
+
+      let raw = null;
+      try {
+        raw = localStorage.getItem(STORAGE_KEY);
+      } catch (e) {
+        cards = freshStarters();
+        return;
+      }
+      if (raw === null) {
+        cards = freshStarters();
+        saveData();
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) throw new Error('not a list');
+        const cleaned = parsed.map(cleanCard);
+        if (cleaned.includes(null)) throw new Error('unreadable card');
+        // Remove deprecated 'Basic Math (Lang)' deck if present
+        cards = cleaned.filter(c => c.module !== 'Basic Math (Lang)');
+        if (cards.length !== cleaned.length) saveData();
+      } catch (e) {
+        damagedData = raw;
+        cards = freshStarters();
+        document.getElementById('recoveryBanner').classList.remove('hidden');
+      }
+    }
+
+    function saveData() {
+      if (damagedData !== null) return; // never overwrite unreadable data
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+        localStorage.setItem(META_KEY, JSON.stringify(meta));
+      } catch (e) {
+        showToast('Storage full! Consider exporting your deck as JSON.');
+      }
+    }
+
+    function downloadDamaged() {
+      downloadFile(damagedData, `stem-recall-damaged-${localDay()}.txt`, 'text/plain');
+    }
+
+    function startFresh() {
+      if (!confirm('Replace the damaged data with an empty app? Download it first if you want to keep it.')) return;
+      damagedData = null;
+      saveData();
+      document.getElementById('recoveryBanner').classList.add('hidden');
+    }
+
+    // ---------------------------------------------------------
+    // 2. Theme & Navigation
+    // ---------------------------------------------------------
+    function applyTheme() {
+      if (meta.theme === 'light') {
+        document.documentElement.classList.add('light');
+      } else {
+        document.documentElement.classList.remove('light');
+      }
+    }
+
+    function toggleTheme() {
+      meta.theme = meta.theme === 'light' ? 'dark' : 'light';
+      applyTheme();
+      saveData();
+    }
+
+    function switchView(view) {
+      const viewShallow = document.getElementById('viewShallow');
+      const viewDeep = document.getElementById('viewDeep');
+      const tabShallow = document.getElementById('tabShallow');
+      const tabDeep = document.getElementById('tabDeep');
+
+      if (view === 'shallow') {
+        if (viewShallow) viewShallow.classList.remove('hidden');
+        if (viewDeep) viewDeep.classList.add('hidden');
+        if (tabShallow) {
+          tabShallow.style.background = 'var(--accent)';
+          tabShallow.classList.add('text-white');
+          tabShallow.classList.remove('text-muted', 'surface-hover');
+        }
+        if (tabDeep) {
+          tabDeep.style.background = '';
+          tabDeep.classList.remove('text-white');
+          tabDeep.classList.add('text-muted', 'surface-hover');
+        }
+        populateDeckFilter();
+        loadDueQueue();
+      } else {
+        if (viewShallow) viewShallow.classList.add('hidden');
+        if (viewDeep) viewDeep.classList.remove('hidden');
+        if (tabDeep) {
+          tabDeep.style.background = 'var(--accent)';
+          tabDeep.classList.add('text-white');
+          tabDeep.classList.remove('text-muted', 'surface-hover');
+        }
+        if (tabShallow) {
+          tabShallow.style.background = '';
+          tabShallow.classList.remove('text-white');
+          tabShallow.classList.add('text-muted', 'surface-hover');
+        }
+        renderLibrary();
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 3. Stats & Deck Filter
+    // ---------------------------------------------------------
+    function updateStats() {
+      const now = Date.now();
+      const dueCount = cards.filter(c => (c.nextReviewDate || 0) <= now).length;
+      const elDue = document.getElementById('statDue');
+      const elTotal = document.getElementById('statTotal');
+      const elStreak = document.getElementById('statStreak');
+      if (elDue) elDue.textContent = dueCount;
+      if (elTotal) elTotal.textContent = cards.length;
+      if (elStreak) elStreak.textContent = meta.streak || 0;
+    }
+
+    function allModules() {
+      return [...new Set([...cards.map(c => c.module), ...(meta.modules || [])])]
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    }
+
+    function createModule(event) {
+      event.preventDefault();
+      const input = document.getElementById('newModuleName');
+      const name = input.value.trim();
+      if (!name) return;
+      if (allModules().includes(name)) {
+        showToast('That module already exists.');
+      } else {
+        meta.modules = [...(meta.modules || []), name];
+        saveData();
+        populateDeckFilter();
+        showToast('Module created. Add its first card below.');
+      }
+      input.value = '';
+      document.getElementById('inputModule').value = name;
+    }
+
+    function populateDeckFilter() {
+      const select = document.getElementById('studyDeckFilter');
+      if (!select) return;
+      const currentVal = select.value || 'ALL';
+      const modules = allModules();
+      const share = document.getElementById('shareSelect');
+      const chosen = share.value;
+      share.innerHTML = [...new Set(cards.map(c => c.module))].sort()
+        .map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+      if (cards.some(c => c.module === chosen)) share.value = chosen;
+      select.innerHTML = `<option value="ALL">All Modules (Mixed)</option>` +
+        modules.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+      if (modules.includes(currentVal) || currentVal === 'ALL') {
+        select.value = currentVal;
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 4. SM-2 Spaced Repetition Review Engine (Shallow Mode)
+    // ---------------------------------------------------------
+    function loadDueQueue() {
+      practiceAheadMode = false;
+      const filter = document.getElementById('studyDeckFilter')?.value || 'ALL';
+      const now = Date.now();
+      dueQueue = cards.filter(c => {
+        const matchDeck = filter === 'ALL' || c.module === filter;
+        const isDue = (c.nextReviewDate || 0) <= now;
+        return matchDeck && isDue;
+      });
+      sessionReviewed = 0;
+      showNextCard();
+    }
+
+    function practiceAhead() {
+      practiceAheadMode = true;
+      const filter = document.getElementById('studyDeckFilter')?.value || 'ALL';
+      dueQueue = cards.filter(c => filter === 'ALL' || c.module === filter);
+      sessionReviewed = 0;
+      showNextCard();
+    }
+
+    function showNextCard() {
+      const allDoneState = document.getElementById('allDoneState');
+      const activeCardWrap = document.getElementById('activeCardWrap');
+      const elReviewed = document.getElementById('sessionReviewed');
+      const elRemaining = document.getElementById('sessionRemaining');
+      const progressBar = document.getElementById('progressBar');
+
+      if (elReviewed) elReviewed.textContent = sessionReviewed;
+      if (elRemaining) elRemaining.textContent = dueQueue.length;
+      const totalSession = sessionReviewed + dueQueue.length;
+      if (progressBar) {
+        progressBar.style.width = totalSession > 0 ? `${(sessionReviewed / totalSession) * 100}%` : '0%';
+      }
+
+      if (dueQueue.length === 0) {
+        currentCard = null;
+        const empty = cards.length === 0;
+        document.getElementById('doneTitle').textContent = empty ? 'No cards yet' : 'No cards due';
+        document.getElementById('doneText').textContent = empty
+          ? 'Create a card in Decks, or import a deck file.'
+          : 'Nothing is due in this selection. Come back later, or add cards in Decks.';
+        document.getElementById('practiceBtn').classList.toggle('hidden', empty);
+        if (allDoneState) allDoneState.classList.remove('hidden');
+        if (activeCardWrap) activeCardWrap.classList.add('hidden');
+        updateStats();
+        return;
+      }
+
+      currentCard = dueQueue[0];
+      isFlipped = false;
+
+      if (allDoneState) allDoneState.classList.add('hidden');
+      if (activeCardWrap) activeCardWrap.classList.remove('hidden');
+
+      document.getElementById('cardModuleBadge').textContent = currentCard.module;
+      document.getElementById('cardTypeBadge').textContent = currentCard.type || 'Concept';
+      document.getElementById('cardSideLabel').textContent = 'Question';
+      document.getElementById('cardFrontText').innerHTML = formatText(currentCard.front);
+      document.getElementById('cardBackText').innerHTML = formatText(currentCard.back);
+      showImage(document.getElementById('cardFrontImg'), currentCard.frontImg);
+      showImage(document.getElementById('cardBackImg'), currentCard.backImg);
+
+      document.getElementById('cardBackWrap').classList.add('hidden');
+      document.getElementById('ratingBar').classList.add('hidden');
+      document.getElementById('revealBtn').classList.remove('hidden');
+      document.getElementById('tapHint').textContent = 'Tap anywhere on the card (or press Space) to reveal answer';
+
+      // Preview SM-2 intervals on rating buttons
+      document.getElementById('intervalAgain').textContent = '1m';
+      document.getElementById('intervalHard').textContent = formatInterval(computeSM2(currentCard, 2).interval);
+      document.getElementById('intervalGood').textContent = formatInterval(computeSM2(currentCard, 3).interval);
+      document.getElementById('intervalEasy').textContent = formatInterval(computeSM2(currentCard, 4).interval);
+
+      updateStats();
+    }
+
+    function flipCard() {
+      if (!currentCard || isFlipped) return;
+      isFlipped = true;
+      document.getElementById('cardSideLabel').textContent = 'Answer';
+      document.getElementById('cardBackWrap').classList.remove('hidden');
+      document.getElementById('ratingBar').classList.remove('hidden');
+      document.getElementById('revealBtn').classList.add('hidden');
+      document.getElementById('tapHint').textContent = 'Rate how well you recalled it';
+    }
+
+    function computeSM2(card, quality) {
+      let interval = card.interval || 0;
+      let repetitions = card.repetitions || 0;
+      let easeFactor = card.easeFactor || 2.5;
+
+      if (quality === 1) {
+        // Again: reset
+        repetitions = 0;
+        interval = 0;
+        easeFactor = Math.max(1.3, easeFactor - 0.2);
+      } else if (quality === 2) {
+        // Hard
+        interval = repetitions === 0 ? 0.5 : Math.max(1, Math.round(interval * 1.2));
+        repetitions = Math.max(1, repetitions);
+        easeFactor = Math.max(1.3, easeFactor - 0.15);
+      } else if (quality === 3) {
+        // Good
+        if (repetitions === 0) interval = 1;
+        else if (repetitions === 1) interval = 3;
+        else interval = Math.round(interval * easeFactor);
+        repetitions += 1;
+      } else if (quality === 4) {
+        // Easy
+        if (repetitions === 0) interval = 4;
+        else if (repetitions === 1) interval = 6;
+        else interval = Math.round(interval * easeFactor * 1.3);
+        repetitions += 1;
+        easeFactor = easeFactor + 0.15;
+      }
+
+      return { interval, repetitions, easeFactor };
+    }
+
+    function formatInterval(days) {
+      if (days === 0) return '1m';
+      if (days < 1) return `${Math.round(days * 24)}h`;
+      if (days < 30) return `${days}d`;
+      return `${Math.round(days / 30)}mo`;
+    }
+
+    // Calendar date on the device's own clock (toISOString would give UTC)
+    function localDay(d = new Date()) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function rateCard(quality) {
+      if (!currentCard) return;
+      const idx = cards.findIndex(c => c.id === currentCard.id);
+      const updated = computeSM2(currentCard, quality);
+
+      if (idx !== -1) {
+        cards[idx].interval = updated.interval;
+        cards[idx].repetitions = updated.repetitions;
+        cards[idx].easeFactor = updated.easeFactor;
+        const ms = quality === 1 ? 60 * 1000 : updated.interval * 24 * 60 * 60 * 1000;
+        cards[idx].nextReviewDate = Date.now() + ms;
+      }
+
+      // Update daily streak
+      const today = localDay();
+      if (meta.lastStudyDate !== today) {
+        const prev = new Date();
+        prev.setDate(prev.getDate() - 1);
+        const yesterday = localDay(prev);
+        meta.streak = meta.lastStudyDate === yesterday ? (meta.streak || 0) + 1 : 1;
+        meta.lastStudyDate = today;
+      }
+
+      saveData();
+
+      // Remove from front of queue; if "Again", re-queue at the back
+      const popped = dueQueue.shift();
+      if (quality === 1) {
+        dueQueue.push(popped);
+      } else {
+        sessionReviewed += 1;
+      }
+      showNextCard();
+    }
+
+    // ---------------------------------------------------------
+    // 5. Deck Manager CRUD (Deep Work)
+    // ---------------------------------------------------------
+    function saveCard(event) {
+      event.preventDefault();
+      const id = document.getElementById('editCardId').value;
+      const module = document.getElementById('inputModule').value.trim();
+      const type = document.getElementById('inputType').value;
+      const front = document.getElementById('inputFront').value.trim();
+      const back = document.getElementById('inputBack').value.trim();
+
+      if (busyImages) { showToast('Picture still loading.'); return; }
+      const { front: frontImg, back: backImg } = formImages;
+      if (!module) return;
+      if (!(front || frontImg) || !(back || backImg)) {
+        showToast('Each side needs text or a picture.');
+        return;
+      }
+
+      if (id) {
+        const idx = cards.findIndex(c => c.id === id);
+        if (idx !== -1) {
+          cards[idx] = { ...cards[idx], module, type, front, back, frontImg, backImg, edited: true };
+          showToast('Card updated!');
+        }
+      } else {
+        cards.unshift({
+          id: 'card-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          module,
+          type,
+          front,
+          back,
+          frontImg,
+          backImg,
+          interval: 0,
+          repetitions: 0,
+          easeFactor: 2.5,
+          nextReviewDate: Date.now()
+        });
+        showToast('Card added to deck!');
+      }
+
+      saveData();
+      resetForm();
+      renderLibrary();
+      populateDeckFilter();
+      updateStats();
+    }
+
+    function editCard(id) {
+      const card = cards.find(c => c.id === id);
+      if (!card) return;
+      document.getElementById('editCardId').value = card.id;
+      document.getElementById('inputModule').value = card.module;
+      document.getElementById('inputType').value = card.type || 'Concept';
+      document.getElementById('inputFront').value = card.front;
+      document.getElementById('inputBack').value = card.back;
+      setFormImage('front', card.frontImg);
+      setFormImage('back', card.backImg);
+      document.getElementById('formTitle').textContent = 'Edit Card';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      document.getElementById('cardForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function deleteCard(id) {
+      const index = cards.findIndex(c => c.id === id);
+      if (index === -1) return;
+      lastDeleted = { card: cards[index], index };
+      cards.splice(index, 1);
+      if (document.getElementById('editCardId').value === id) resetForm();
+      refreshAll();
+      document.getElementById('undoBar').classList.remove('hidden');
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(hideUndo, 8000);
+    }
+
+    function hideUndo() {
+      lastDeleted = null;
+      document.getElementById('undoBar').classList.add('hidden');
+    }
+
+    function undoDelete() {
+      if (!lastDeleted) return;
+      cards.splice(lastDeleted.index, 0, lastDeleted.card);
+      clearTimeout(undoTimer);
+      hideUndo();
+      refreshAll();
+    }
+
+    function refreshAll() {
+      saveData();
+      renderLibrary();
+      populateDeckFilter();
+      updateStats();
+    }
+
+    function attachListActions() {
+      document.getElementById('libraryList').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        if (btn.dataset.action === 'edit') editCard(btn.dataset.id);
+        else deleteCard(btn.dataset.id);
+      });
+      document.getElementById('otherModulesList').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-module]');
+        if (btn) startWithDeck(btn.dataset.module);
+      });
+    }
+
+    function resetForm() {
+      document.getElementById('cardForm').reset();
+      setFormImage('front', '');
+      setFormImage('back', '');
+      document.getElementById('editCardId').value = '';
+      document.getElementById('formTitle').textContent = 'Add New Card';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+    }
+
+    function renderLibrary() {
+      const list = document.getElementById('libraryList');
+      const countEl = document.getElementById('libraryCount');
+      const query = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+      if (!list) return;
+
+      const filtered = cards.filter(c =>
+        !query ||
+        c.module.toLowerCase().includes(query) ||
+        (c.type || '').toLowerCase().includes(query) ||
+        c.front.toLowerCase().includes(query) ||
+        c.back.toLowerCase().includes(query)
+      );
+
+      if (countEl) countEl.textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="surface rounded-2xl p-6 text-center text-xs text-muted">No matching cards found.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(c => `
+        <div class="surface rounded-2xl p-4 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold" style="background: var(--accent-soft); color: var(--math-color);">${escapeHtml(c.module)}</span>
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold border border-theme text-muted">${escapeHtml(c.type || 'Concept')}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button data-action="edit" data-id="${escapeHtml(c.id)}" class="text-xs px-2 py-1 rounded-lg surface surface-hover text-muted">Edit</button>
+              <button data-action="delete" data-id="${escapeHtml(c.id)}" class="text-xs px-2 py-1 rounded-lg text-red-400 hover:bg-red-500/10">Delete</button>
+            </div>
+          </div>
+          <div class="text-sm font-medium">${formatText(c.front)}${thumb(c.frontImg)}</div>
+          <div class="text-xs text-muted pt-2 border-t border-theme">${formatText(c.back)}${thumb(c.backImg)}</div>
+        </div>
+      `).join('');
+      list.querySelectorAll('img[data-img]').forEach(el => showImage(el, el.dataset.img));
+    }
+
+    // ---------------------------------------------------------
+    // 6. Lightweight Offline Text / Code / Math Formatter
+    // ---------------------------------------------------------
+    // Pictures live in IndexedDB; cards only hold their ids
+    let imageDb;
+    let busyImages = 0;
+    const formImages = { front: '', back: '' };
+
+    function imageStore(mode, run) {
+      imageDb = imageDb || new Promise((resolve, reject) => {
+        const open = indexedDB.open('active_recall_images', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('images');
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      return imageDb.then(db => new Promise((resolve, reject) => {
+        const tx = db.transaction('images', mode);
+        const req = run(tx.objectStore('images'));
+        tx.oncomplete = () => resolve(req.result);
+        tx.onabort = () => reject(tx.error);
+      }));
+    }
+    const getImage = id => imageStore('readonly', st => st.get(id));
+    const putImage = (id, data) => imageStore('readwrite', st => st.put(data, id));
+    const usedImages = () => new Set(cards.flatMap(c => [c.frontImg, c.backImg]).filter(Boolean));
+
+    // Removes pictures no card uses any more (run at startup, so Undo still works)
+    async function cleanImages() {
+      if (damagedData !== null) return;
+      try {
+        const keys = await imageStore('readonly', st => st.getAllKeys());
+        const used = usedImages();
+        for (const k of keys) if (!used.has(k)) await imageStore('readwrite', st => st.delete(k));
+      } catch (e) { /* pictures unavailable */ }
+    }
+
+    async function showImage(el, id) {
+      el.dataset.id = id || '';
+      el.classList.add('hidden');
+      el.removeAttribute('src');
+      if (!id) return;
+      try {
+        const data = await getImage(id);
+        if (data && el.dataset.id === id) {
+          el.src = data;
+          el.classList.remove('hidden');
+        }
+      } catch (e) { /* pictures unavailable */ }
+    }
+
+    const thumb = id => (id ? `<img data-img="${escapeHtml(id)}" alt="Card picture" class="hidden card-img thumb" />` : '');
+
+    function setFormImage(side, id) {
+      formImages[side] = id || '';
+      showImage(document.getElementById(side + 'ImgPreview'), id);
+      document.getElementById(side + 'ImgRemove').classList.toggle('hidden', !id);
+      document.getElementById(side + 'ImgEdit').classList.toggle('hidden', !id);
+    }
+
+    // Shrink to at most 1400px and save as JPEG
+    async function pickImage(event, side) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      busyImages += 1;
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.naturalWidth * scale);
+        canvas.height = Math.round(img.naturalHeight * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const id = 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+        await putImage(id, canvas.toDataURL('image/jpeg', 0.8));
+        setFormImage(side, id);
+      } catch (e) {
+        showToast('Could not add that picture.');
+      } finally {
+        URL.revokeObjectURL(url);
+        busyImages -= 1;
+      }
+    }
+
+    // ---- Picture editor ----
+    const HINTS = {
+      crop: 'Drag a box around the part to keep.',
+      pen: 'Draw on the picture.',
+      mark: 'Drag over text to highlight it.',
+      cover: 'Drag a box to hide an answer or label.'
+    };
+    const COLOURS = { pen: '#d62828', mark: '#ffe000', cover: '#2f5fa8' };
+    let editSide = '', editTool = 'crop', editHistory = [], drag = null;
+    const editCanvas = () => document.getElementById('editCanvas');
+
+    function copyCanvas(src, x = 0, y = 0, w = src.width, h = src.height) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(src, x, y, w, h, 0, 0, w, h);
+      return c;
+    }
+
+    function paint(src) {
+      const cv = editCanvas();
+      cv.width = src.width; cv.height = src.height;
+      cv.getContext('2d').drawImage(src, 0, 0);
+    }
+
+    function remember(snapshot) {
+      editHistory.push(snapshot);
+      if (editHistory.length > 8) editHistory.shift();
+      document.getElementById('editUndo').disabled = false;
+    }
+
+    function chooseTool(tool) {
+      editTool = tool;
+      document.getElementById('editColorRow').classList.toggle('hidden', !COLOURS[tool]);
+      if (COLOURS[tool]) document.getElementById('editColor').value = COLOURS[tool];
+      document.getElementById('editHint').textContent = HINTS[tool];
+      document.querySelectorAll('.tool').forEach(b => {
+        const on = b.dataset.tool === tool;
+        b.setAttribute('aria-pressed', on);
+        b.style.borderColor = on ? 'var(--math-color)' : '';
+      });
+    }
+
+    async function openEditor(side) {
+      try {
+        const img = new Image();
+        img.src = await getImage(formImages[side]);
+        await img.decode();
+        editSide = side; editHistory = []; drag = null;
+        const cv = editCanvas();
+        cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+        cv.getContext('2d').drawImage(img, 0, 0);
+        document.getElementById('editUndo').disabled = true;
+        chooseTool('crop');
+        document.getElementById('editor').classList.remove('hidden');
+      } catch (e) {
+        showToast('Could not open that picture.');
+      }
+    }
+
+    function closeEditor() {
+      document.getElementById('editor').classList.add('hidden');
+      editHistory = []; drag = null;
+    }
+
+    async function saveEdit() {
+      try {
+        const id = 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+        await putImage(id, editCanvas().toDataURL('image/jpeg', 0.85));
+        setFormImage(editSide, id);
+        closeEditor();
+        showToast('Picture updated. Save the card to keep it.');
+      } catch (e) {
+        showToast('Could not save the picture.');
+      }
+    }
+
+    function rotateEdit() {
+      const old = copyCanvas(editCanvas());
+      remember(old);
+      const cv = editCanvas();
+      cv.width = old.height; cv.height = old.width;
+      const ctx = cv.getContext('2d');
+      ctx.translate(cv.width, 0);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(old, 0, 0);
+    }
+
+    function undoEdit() {
+      if (!editHistory.length) return;
+      paint(editHistory.pop());
+      document.getElementById('editUndo').disabled = !editHistory.length;
+    }
+
+    function drawDrag() {
+      const cv = editCanvas(), ctx = cv.getContext('2d'), pts = drag.points;
+      const a = pts[0], b = pts[pts.length - 1];
+      const unit = Math.max(cv.width, cv.height) / 200;
+      ctx.drawImage(drag.base, 0, 0);
+      ctx.save();
+      if (editTool === 'pen' || editTool === 'mark') {
+        ctx.lineCap = ctx.lineJoin = 'round';
+        ctx.strokeStyle = COLOURS[editTool];
+        ctx.lineWidth = editTool === 'pen' ? unit : unit * 5;
+        if (editTool === 'mark') ctx.globalAlpha = 0.4;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        pts.forEach(p => ctx.lineTo(p.x, p.y));
+        ctx.stroke();
+      } else if (editTool === 'cover') {
+        ctx.fillStyle = COLOURS.cover;
+        ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      } else {
+        ctx.lineWidth = unit;
+        ctx.setLineDash([unit * 3, unit * 2]);
+        ctx.strokeStyle = '#d62828';
+        ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      }
+      ctx.restore();
+    }
+
+    function attachEditor() {
+      const cv = editCanvas();
+      const at = e => {
+        const r = cv.getBoundingClientRect();
+        const clamp = (v, max) => Math.round(Math.min(max, Math.max(0, v)));
+        return {
+          x: clamp((e.clientX - r.left) * cv.width / r.width, cv.width),
+          y: clamp((e.clientY - r.top) * cv.height / r.height, cv.height)
+        };
+      };
+      cv.addEventListener('pointerdown', e => {
+        if (drag) return;
+        cv.setPointerCapture(e.pointerId);
+        drag = { id: e.pointerId, base: copyCanvas(cv), points: [at(e)] };
+      });
+      cv.addEventListener('pointermove', e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        drag.points.push(at(e));
+        drawDrag();
+      });
+      const end = e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const { base, points } = drag;
+        const a = points[0], b = points[points.length - 1];
+        const w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+        const box = editTool === 'crop' || editTool === 'cover';
+        if (e.type === 'pointercancel' || points.length < 2 || (box && (w < 20 || h < 20))) {
+          paint(base);
+        } else {
+          remember(base);
+          if (editTool === 'crop') paint(copyCanvas(base, Math.min(a.x, b.x), Math.min(a.y, b.y), w, h));
+        }
+        drag = null;
+      };
+      cv.addEventListener('pointerup', end);
+      cv.addEventListener('pointercancel', end);
+      document.getElementById('editColor').addEventListener('input', e => {
+        if (COLOURS[editTool]) COLOURS[editTool] = e.target.value;
+      });
+      document.getElementById('editTools').addEventListener('click', e => {
+        const b = e.target.closest('[data-tool]');
+        if (b) chooseTool(b.dataset.tool);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatText(raw) {
+      if (!raw) return '';
+      let html = escapeHtml(raw);
+      // Fenced code blocks
+      html = html.replace(/```([\s\S]*?)```/g, (_, code) => `<div class="code-block">${code.trim()}</div>`);
+      // Inline code
+      html = html.replace(/`([^`]+)`/g, (_, code) => `<span class="inline-code">${code}</span>`);
+      // Binomial coefficients: \binom{m}{n}
+      html = html.replace(/\\binom\{([^{}]*)\}\{([^{}]*)\}/g,
+        '<span class="binom">(<span><span>$1</span><span>$2</span></span>)</span>');
+      // Inline math ($...$) for existing starter cards
+      html = html.replace(/\$([^$]+)\$/g, (_, math) => `<span class="math-expr">${math}</span>`);
+      // Bold (**...**)
+      html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      // Newlines
+      html = html.replace(/\n/g, '<br>');
+      return html;
+    }
+
+    // ---------------------------------------------------------
+    // 7. JSON Export & Import (Zero-cost Backup / Sharing)
+    // ---------------------------------------------------------
+    function downloadFile(text, name, type) {
+      const url = URL.createObjectURL(new Blob([text], { type }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // One deck, without review progress, for other people
+    async function shareDeck() {
+      const name = document.getElementById('shareSelect').value;
+      if (!name) { showToast('Add a card first.'); return; }
+      try {
+        const list = cards.filter(c => c.module === name).map(({ id, module, type, front, back, frontImg, backImg }) =>
+          ({ id, module, type, front, back, frontImg, backImg }));
+        const images = {};
+        for (const id of list.flatMap(c => [c.frontImg, c.backImg]).filter(Boolean)) {
+          const data = await getImage(id);
+          if (data) images[id] = data;
+        }
+        const file = name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'deck';
+        downloadFile(JSON.stringify({ cards: list, images }), `${file}.json`, 'application/json');
+      } catch (e) {
+        showToast('Could not save that deck.');
+      }
+    }
+
+    async function exportDeck() {
+      try {
+        const images = {};
+        for (const id of usedImages()) {
+          const data = await getImage(id);
+          if (data) images[id] = data;
+        }
+        const dataStr = JSON.stringify({ exportedAt: new Date().toISOString(), cards, meta, images });
+        downloadFile(dataStr, `stem-recall-backup-${localDay()}.json`, 'application/json');
+        showToast('Deck exported as JSON!');
+      } catch (e) {
+        showToast('Export failed: pictures could not be read.');
+      }
+    }
+
+    // A starter card this device has never reviewed or edited
+    function isPristineStarter(c) {
+      const s = STARTER_CARDS.find(x => x.id === c.id);
+      return !!s && c.interval === 0 && c.repetitions === 0 && c.easeFactor === 2.5 &&
+        ['module', 'type', 'front', 'back', 'frontImg', 'backImg'].every(k => c[k] === s[k]);
+    }
+
+    function importDeck(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const importedCards = Array.isArray(parsed) ? parsed : parsed.cards;
+          if (!Array.isArray(importedCards)) throw new Error('Invalid format');
+          for (const [id, data] of Object.entries(parsed.images || {})) {
+            if (/^data:image\/(jpeg|png|webp);base64,/.test(data) && !(await getImage(id))) await putImage(id, data);
+          }
+          let added = 0;
+          let restored = 0;
+          importedCards.map(cleanCard).filter(Boolean).forEach(c => {
+            const i = cards.findIndex(x => x.id === c.id);
+            if (i === -1) {
+              cards.push(c);
+              added += 1;
+            } else if ((isPristineStarter(cards[i]) && !isPristineStarter(c)) ||
+              (cards[i].shared && !cards[i].edited && !cards[i].repetitions && !cards[i].interval && (c.repetitions || c.interval || c.edited))) {
+              cards[i] = c;
+              restored += 1;
+            }
+          });
+          const m = parsed.meta;
+          if (m && Array.isArray(m.modules)) {
+            meta.modules = [...new Set([...(meta.modules || []), ...m.modules.filter(x => typeof x === 'string')])];
+          }
+          if (m && !meta.lastStudyDate && typeof m.lastStudyDate === 'string') {
+            meta.lastStudyDate = m.lastStudyDate;
+            meta.streak = Number(m.streak) || 0;
+          }
+          refreshAll();
+          showToast(`Imported ${added} new, restored ${restored}.`);
+        } catch (err) {
+          showToast('Could not import that file.');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // ---------------------------------------------------------
+    // 8. Keyboard Shortcuts & Mobile Swipe Gestures
+    // ---------------------------------------------------------
+    function attachKeyboardShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        const viewShallow = document.getElementById('viewShallow');
+        if (!viewShallow || viewShallow.classList.contains('hidden')) return;
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (!isFlipped) flipCard();
+        } else if (isFlipped && ['1', '2', '3', '4'].includes(e.key)) {
+          rateCard(Number(e.key));
+        }
+      });
+    }
+
+    function attachSwipeGestures() {
+      const cardEl = document.getElementById('flashcard');
+      if (!cardEl) return;
+      let startX = 0;
+      let startY = 0;
+
+      cardEl.addEventListener('touchstart', (e) => {
+        startX = e.changedTouches[0].clientX;
+        startY = e.changedTouches[0].clientY;
+      }, { passive: true });
+
+      cardEl.addEventListener('touchend', (e) => {
+        if (!isFlipped) return;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) {
+          if (dx < 0) rateCard(1); // Swipe left = Again
+          else rateCard(3);        // Swipe right = Good
+        }
+      }, { passive: true });
+    }
+
+    // ---------------------------------------------------------
+    // 10. Custom Math Symbol Keyboard
+    // ---------------------------------------------------------
+    const MATH_CATEGORIES = {
+      basic: [
+        '±', '×', '÷', '·', '≠', '≈', '≡', '≤', '≥',
+        '√', '∛', '∞', '°', '%', '½', '⅓', '¼', 'π'
+      ],
+      algebra: [
+        '²', '³', '⁴', 'ⁿ', '⁻¹', '₀', '₁', '₂', 'ₙ',
+        'x', 'y', 'a', 'b', '(', ')', '[', ']', '|'
+      ],
+      calculus: [
+        '∫', '∬', '∑', '∏', '∂', '∇', 'Δ', '→', 'lim',
+        'dx', 'dy', 'dt', 'f′', 'eˣ', 'ln', 'log', 'sin', 'cos'
+      ],
+      logic: [
+        '∀', '∃', '∄', '¬', '∧', '∨', '⇒', '⇔', '∴',
+        '∈', '∉', '⊂', '⊆', '∪', '∩', '∅', 'ℕ', 'ℤ'
+      ],
+      greek: [
+        'α', 'β', 'γ', 'δ', 'ε', 'θ', 'λ', 'μ', 'π',
+        'ρ', 'σ', 'τ', 'φ', 'ω', 'Θ', 'Ω', 'Σ', 'Δ'
+      ]
+    };
+
+    let activeMathFieldId = 'inputFront';
+
+    function initMathKeyboard() {
+      const frontEl = document.getElementById('inputFront');
+      const backEl = document.getElementById('inputBack');
+      const badge = document.getElementById('mathTargetBadge');
+
+      if (frontEl) {
+        frontEl.addEventListener('focus', () => {
+          activeMathFieldId = 'inputFront';
+          if (badge) badge.textContent = 'Inserting into: Front';
+        });
+      }
+      if (backEl) {
+        backEl.addEventListener('focus', () => {
+          activeMathFieldId = 'inputBack';
+          if (badge) badge.textContent = 'Inserting into: Back';
+        });
+      }
+
+      renderMathKeys('basic');
+    }
+
+    function renderMathKeys(category) {
+      const grid = document.getElementById('mathKbGrid');
+      if (!grid) return;
+
+      // Update active category pill styling
+      document.querySelectorAll('.math-cat-btn').forEach(btn => {
+        if (btn.dataset.cat === category) {
+          btn.style.background = 'var(--accent)';
+          btn.classList.add('text-white');
+          btn.classList.remove('text-muted', 'surface', 'surface-hover');
+        } else {
+          btn.style.background = '';
+          btn.classList.remove('text-white');
+          btn.classList.add('text-muted', 'surface', 'surface-hover');
+        }
+      });
+
+      const symbols = MATH_CATEGORIES[category] || MATH_CATEGORIES.basic;
+      grid.innerHTML = symbols.map(sym => `
+        <button
+          type="button"
+          onmousedown="event.preventDefault()"
+          onclick="insertMathSymbol(${JSON.stringify(sym).replace(/"/g, '&quot;')})"
+          class="surface surface-hover rounded-xl py-2 px-1 text-sm font-medium transition active:scale-95 flex items-center justify-center"
+          style="color: var(--math-color); font-family: 'Cambria Math', 'STIX Two Math', Georgia, serif;"
+        >${escapeHtml(sym)}</button>
+      `).join('');
+    }
+
+    function insertMathSymbol(symbol) {
+      const el = document.getElementById(activeMathFieldId);
+      if (!el) return;
+
+      const start = el.selectionStart ?? el.value.length;
+      const end = el.selectionEnd ?? el.value.length;
+      const before = el.value.slice(0, start);
+      const after = el.value.slice(end);
+
+      el.value = before + symbol + after;
+      const newPos = start + symbol.length;
+      el.focus();
+      el.setSelectionRange(newPos, newPos);
+    }
+
+    function toggleMathKeyboard() {
+      const body = document.getElementById('mathKbBody');
+      const btn = document.getElementById('mathKbToggleBtn');
+      if (!body || !btn) return;
+      const isHidden = body.classList.toggle('hidden');
+      btn.textContent = isHidden ? 'Show' : 'Hide';
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    window.addEventListener('load', initApp);
+
+    // Offline install: only works when served over HTTPS (or localhost)
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
