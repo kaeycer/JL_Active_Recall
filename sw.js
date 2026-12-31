@@ -1,5 +1,5 @@
 // Bump the version when you upload a new build
-const CACHE = 'active-recall-v10';
+const CACHE = 'active-recall-v13';
 const FILES = ['./', './index.html', './manifest.json',  './icon-192.png', './icon-512.png',
   './icon-maskable-512.png', './apple-touch-icon.png',
   './favicon.ico', './favicon-32.png', './favicon-16.png'];
